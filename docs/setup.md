@@ -43,21 +43,3 @@ RX63N向けのコンパイルでは以下を基本とする。
 GCC RX Options:
 https://gcc.gnu.org/onlinedocs/gcc-14.1.0/gcc/RX-Options.html
 
-## 2. Build system
-
-not yet
-## 3. Linker script
-
-not yet
-
-## 4. Startup
-
-not yet
-
-## 5. Binary generation
-
-not yet
-
-## 6. Flashing
-
-not yet
