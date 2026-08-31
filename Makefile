@@ -3,21 +3,33 @@ CROSS := rx-elf-
 CC      := $(CROSS)gcc
 NM      := $(CROSS)nm
 OBJDUMP := $(CROSS)objdump
+READELF := $(CROSS)readelf
+
+ARCHFLAGS := \
+	-mcpu=rx600 \
+	-mlittle-endian-data
 
 CFLAGS := \
-	-mcpu=rx600 \
-	-mlittle-endian-data \
+	$(ARCHFLAGS) \
 	-ffreestanding \
 	-Wall \
 	-Wextra \
 	-O0 \
 	-g3
 
+LDFLAGS := \
+	$(ARCHFLAGS) \
+	-nostdlib \
+	-Wl,-T,linker.ld \
+	-Wl,-Map,build/kernel.map
+
 BUILD_DIR := build
+TARGET    := $(BUILD_DIR)/kernel.elf
+OBJS      := $(BUILD_DIR)/kernel.o
 
 .PHONY: all clean inspect
 
-all: $(BUILD_DIR)/kernel.o
+all: $(TARGET)
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -25,9 +37,13 @@ $(BUILD_DIR):
 $(BUILD_DIR)/kernel.o: src/kernel.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-inspect: $(BUILD_DIR)/kernel.o
-	$(NM) $<
-	$(OBJDUMP) -h $<
+$(TARGET): $(OBJS) linker.ld
+	$(CC) $(LDFLAGS) $(OBJS) -o $@
+
+inspect: $(TARGET)
+	$(NM) -n $(TARGET)
+	$(OBJDUMP) -h $(TARGET)
+	$(READELF) -h $(TARGET)
 
 clean:
 	rm -rf $(BUILD_DIR)
