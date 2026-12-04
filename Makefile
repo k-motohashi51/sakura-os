@@ -25,7 +25,7 @@ LDFLAGS := \
 
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/kernel.elf
-OBJS      := $(BUILD_DIR)/kernel.o
+OBJS      := $(BUILD_DIR)/start.o $(BUILD_DIR)/kernel.o
 
 .PHONY: all clean inspect
 
@@ -33,6 +33,9 @@ all: $(TARGET)
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
+
+$(BUILD_DIR)/start.o: src/start.S | $(BUILD_DIR)
+	$(CC) $(ARCHFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/kernel.o: src/kernel.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@

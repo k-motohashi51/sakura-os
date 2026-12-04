@@ -1,4 +1,4 @@
-ENTRY(_kernel_main)
+ENTRY(_start)
 
 MEMORY
 {
@@ -15,10 +15,13 @@ MEMORY
         LENGTH = 0x00000080
 }
 
+__stack_top = ABSOLUTE(ORIGIN(RAM) + LENGTH(RAM));
+
 SECTIONS
 {
     .text :
     {
+        *(.text.start)
         *(P)
         *(.text)
         *(.text.*)
@@ -49,4 +52,11 @@ SECTIONS
         *(.bss.*)
         *(COMMON)
     } > RAM
+    
+    .reset_vector 0xFFFFFFFC (READONLY) :
+    {
+        __reset_vector = .;
+        LONG(_start)
+    } > FIXED_VECTORS
+
 }
