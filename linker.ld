@@ -42,6 +42,10 @@ SECTIONS
         *(.data)
         *(.data.*)
     } > RAM AT> FLASH
+
+    __data_load_start = LOADADDR(.data);
+    __data_start = ADDR(.data);
+    __data_end = __data_start + SIZEOF(.data);
  
     .bss (NOLOAD) :
     {
@@ -52,7 +56,10 @@ SECTIONS
         *(.bss.*)
         *(COMMON)
     } > RAM
-    
+
+    __bss_start = ADDR(.bss);
+    __bss_end = __bss_start + SIZEOF(.bss);
+
     .reset_vector 0xFFFFFFFC (READONLY) :
     {
         __reset_vector = .;
