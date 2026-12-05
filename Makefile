@@ -2,6 +2,7 @@ CROSS := rx-elf-
 
 CC      := $(CROSS)gcc
 NM      := $(CROSS)nm
+OBJCOPY := $(CROSS)objcopy
 OBJDUMP := $(CROSS)objdump
 READELF := $(CROSS)readelf
 
@@ -25,11 +26,11 @@ LDFLAGS := \
 
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/kernel.elf
-OBJS      := $(BUILD_DIR)/start.o $(BUILD_DIR)/kernel.o $(BUILD_DIR)/uart.o
+OBJS      := $(BUILD_DIR)/start.o $(BUILD_DIR)/kernel.o $(BUILD_DIR)/uart.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/rspi.o
 
 .PHONY: all clean inspect
 
-all: $(TARGET)
+all: $(TARGET) $(BUILD_DIR)/sketch.bin
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -37,12 +38,16 @@ $(BUILD_DIR):
 $(BUILD_DIR)/start.o: src/start.S | $(BUILD_DIR)
 	$(CC) $(ARCHFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/uart.o: CFLAGS += -fomit-frame-pointer
+$(BUILD_DIR)/uart.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/lcd.o: CFLAGS += -fomit-frame-pointer
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(TARGET): $(OBJS) linker.ld
 	$(CC) $(LDFLAGS) $(OBJS) -o $@
+
+# The GR-SAKURA USB loader starts at the first instruction of the flat image.
+$(BUILD_DIR)/sketch.bin: $(TARGET)
+	$(OBJCOPY) -O binary --gap-fill 0xFF --remove-section=.reset_vector $< $@
 
 inspect: $(TARGET)
 	$(NM) -n $(TARGET)

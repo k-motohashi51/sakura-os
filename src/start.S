@@ -2,6 +2,7 @@
     .global _start
 
 _start:
+    clrpsw  i               /* Polling kernel: mask interrupts from the USB loader. */
     mov.l   #__stack_top, r0
 
     mov.l   #__data_load_start, r1
