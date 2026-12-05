@@ -140,3 +140,53 @@ void lcd_draw_boot_square(void)
     lcd_fill_rect(side, 0, width - side, side, 0x0000u);
     lcd_fill_rect(0, side, width, height - side, 0x0000u);
 }
+
+enum { glyph_width = 5, glyph_height = 7, glyph_scale = 2 };
+
+static void lcd_draw_glyph(uint16_t left, uint16_t top, const uint8_t rows[glyph_height])
+{
+    for (unsigned y = 0; y < glyph_height; ++y) {
+        for (unsigned x = 0; x < glyph_width; ++x) {
+            if (rows[y] & (0x10u >> x)) {
+                lcd_fill_rect(left + x * glyph_scale, top + y * glyph_scale,
+                              glyph_scale, glyph_scale, 0xFFFFu);
+            }
+        }
+    }
+}
+
+void lcd_draw_boot_message(void)
+{
+    static const char message[] = "sakura-os booting...";
+    // 各行の下位5ビットが左から右の5ドットに対応する。
+    static const struct {
+        char letter;
+        uint8_t rows[glyph_height];
+    } font[] = {
+        {'-', {0x00, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x00}},
+        {'.', {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04}},
+        {'a', {0x00, 0x00, 0x0E, 0x01, 0x0F, 0x11, 0x0F}},
+        {'b', {0x10, 0x10, 0x16, 0x19, 0x11, 0x11, 0x1E}},
+        {'g', {0x00, 0x0F, 0x11, 0x11, 0x0F, 0x01, 0x0E}},
+        {'i', {0x04, 0x00, 0x0C, 0x04, 0x04, 0x04, 0x0E}},
+        {'k', {0x10, 0x10, 0x12, 0x14, 0x18, 0x14, 0x12}},
+        {'n', {0x00, 0x00, 0x16, 0x19, 0x11, 0x11, 0x11}},
+        {'o', {0x00, 0x00, 0x0E, 0x11, 0x11, 0x11, 0x0E}},
+        {'r', {0x00, 0x00, 0x16, 0x19, 0x10, 0x10, 0x10}},
+        {'s', {0x00, 0x00, 0x0F, 0x10, 0x0E, 0x01, 0x1E}},
+        {'t', {0x08, 0x08, 0x1E, 0x08, 0x08, 0x09, 0x06}},
+        {'u', {0x00, 0x00, 0x11, 0x11, 0x11, 0x13, 0x0D}},
+    };
+
+    uint16_t left = 40;
+    for (unsigned i = 0; message[i] != '\0'; ++i) {
+        for (unsigned j = 0; j < sizeof(font) / sizeof(font[0]); ++j) {
+            if (font[j].letter == message[i]) {
+                lcd_draw_glyph(left, 9, font[j].rows);
+                break;
+            }
+        }
+        // 空白も1文字分進め、文字間には1ドットの余白を取る。
+        left += (glyph_width + 1) * glyph_scale;
+    }
+}
