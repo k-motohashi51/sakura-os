@@ -18,6 +18,9 @@ uint32_t cmt0_get_ticks(void);
 void usb0_enable_module(void);
 void usb0_poll_device_reply(uint16_t vendor_id, uint16_t product_id);
 void usb0_attach_if_powered(void);
+uint16_t format_tick_line(uint8_t out[17], uint32_t number);
+bool usb0_cdc_is_open(void);
+bool usb0_try_write_bulk_in(const uint8_t *data, uint16_t length);
 
 int a = 42;
 int b;
@@ -48,6 +51,11 @@ void kernel_main(void)
     bool square_on = true;  // 起動時に描いた緑の四角は点灯中
     uint32_t last_toggle = cmt0_get_ticks();
 
+    // Macがシリアルポートを開いたら、基板が送る1行
+    uint8_t line[17];
+    uint16_t pending_length = 0;
+    uint32_t next_number = 1;
+
     usb0_attach_if_powered();
 
     for (;;) {
@@ -55,12 +63,26 @@ void kernel_main(void)
         // ベンダーID 0x045B / 製品ID 0x0234, following GR-SAKURA基板のCDC参考実装
         usb0_poll_device_reply(0x045Bu, 0x0234u);
 
-        uint32_t now = cmt0_get_ticks();
+        bool port_open = usb0_cdc_is_open();
+        if (!port_open) {
+            pending_length = 0;
+            next_number = 1;
+        }
 
+        uint32_t now = cmt0_get_ticks();
         if (now - last_toggle >= 100u) {
-            last_toggle += 100u;    // 1tick/10ms -> 100tick/s
+            last_toggle += 100u;
             square_on = !square_on;
             lcd_draw_tick_square(square_on);
+
+            if (port_open && pending_length == 0u) {
+                pending_length = format_tick_line(line, next_number);
+            }
+        }
+
+        if (pending_length != 0u && usb0_try_write_bulk_in(line, pending_length)) {
+            pending_length = 0;
+            ++next_number;
         }
     }
 }

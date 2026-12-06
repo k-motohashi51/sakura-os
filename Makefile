@@ -27,6 +27,7 @@ LDFLAGS := \
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/kernel.elf
 OBJS      := $(BUILD_DIR)/start.o $(BUILD_DIR)/kernel.o $(BUILD_DIR)/uart.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/rspi.o $(BUILD_DIR)/usb.o
+OBJS += $(BUILD_DIR)/tick_log.o
 
 .PHONY: all clean inspect
 

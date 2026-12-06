@@ -19,6 +19,8 @@
 #define USB0_PIPEMAXP   (*(volatile uint16_t *)0x000A006Cu)
 #define USB0_PIPEPERI   (*(volatile uint16_t *)0x000A006Eu)
 #define USB0_PIPECTR(n) (*(volatile uint16_t *)(uintptr_t)(0x000A0070u + 2u * ((n) - 1u)))
+#define USB0_D0FIFO8    (*(volatile uint8_t *)0x000A0018u)
+#define USB0_D0FIFOCTR  (*(volatile uint16_t *)0x000A002Au)
 #define USB_PIPE_PBUSY  (1u << 5)
 #define USB_PIPE_SQCLR  (1u << 8)
 #define USB_PIPE_ACLRM  (1u << 9)
@@ -722,4 +724,33 @@ void usb0_poll_device_reply(uint16_t vendor_id, uint16_t product_id)
     } else if (stage == 0u || stage == 6u) {
         action = CONTROL_IDLE;
     }
+}
+
+bool usb0_cdc_is_open(void)
+{
+    return configuration == 1u && (control_lines & 1u) != 0u;
+}
+
+bool usb0_try_write_bulk_in(const uint8_t *data, uint16_t length)
+{
+    if (!usb0_cdc_is_open() || length == 0u || length > USB_BULK_SIZE ||
+        (USB0_PIPECTR(2) & USB_PID_STALL) != 0u) {
+        return false;
+    }
+
+    // CPUがD0FIFOの接続先にPIPE2を選び、8ビット幅でアクセスする。
+    USB0_D0FIFOSEL = 2u;
+    if ((USB0_D0FIFOSEL & 0x040Fu) != 2u ||
+        (USB0_D0FIFOCTR & USB_CFIFO_FRDY) == 0u) {
+        return false;
+    }
+
+    for (uint16_t i = 0; i < length; ++i) {
+        USB0_D0FIFO8 = data[i];
+    }
+    if (length < USB_BULK_SIZE) {
+        USB0_D0FIFOCTR = USB_CFIFO_BVAL;
+    }
+    USB0_PIPECTR(2) = 1u;  // PID = BUF。USB回路がMacのIN要求に応答できる。
+    return true;
 }
