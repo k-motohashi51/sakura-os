@@ -23,9 +23,25 @@ void touch_init(void)
     PORT2_PMR &= (uint8_t)~TOUCH_IRQ_PIN;  // GPIO として使う
 }
 
+uint32_t cmt0_get_ticks(void);
+
 bool touch_is_pressed(void)
 {
-    return (PORT2_PIDR & TOUCH_IRQ_PIN) == 0u;
+    static bool candidate;       // 現在ピンから読めている状態
+    static bool stable;          // カーネルに返す確定状態
+    static uint32_t changed_at;  // ピンの状態が最後に変わった時刻
+
+    bool raw = (PORT2_PIDR & TOUCH_IRQ_PIN) == 0u;
+    uint32_t now = cmt0_get_ticks();
+
+    if (raw != candidate) {
+        candidate = raw;
+        changed_at = now;
+    } else if (candidate != stable && now - changed_at >= 3u) {
+        stable = candidate;
+    }
+
+    return stable;
 }
 
 static uint16_t touch_read_axis(uint8_t command)
