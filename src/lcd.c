@@ -1,6 +1,10 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+extern bool usb0_device_request_seen;
+extern bool usb0_device_status_allowed;
+extern bool usb0_config1_request_seen;
+
 void rspi0_write_byte(uint8_t value);
 void rspi0_init(void);
 void cmt0_wait_ms(uint16_t milliseconds);
@@ -136,15 +140,87 @@ static void lcd_fill_rect(uint16_t x, uint16_t y, uint16_t width, uint16_t heigh
 void lcd_draw_boot_square(void)
 {
     enum { width = 320, height = 240, side = 32 };
-    // 起動クロックが遅い場合にも早く四角が見えるよう、赤を先に描く。
-    lcd_fill_rect(0, 0, side, side, 0xF800u);
+
+    // USB クロックを何分周に設定しているかの確認
+    uint16_t sckcr2 = *(volatile uint16_t *)0x00080024u;
+    uint16_t uck = (sckcr2 >> 4) & 0x0Fu;
+
+    uint16_t color = 0xFFFFu;  // 白：その他の値
+    if (uck == 3u) {
+        color = 0xFFE0u;       // 黄：4分周
+    } else if (uck == 2u) {
+        color = 0x001Fu;       // 青：3分周
+    }
+    lcd_fill_rect(0, 0, side, side, color);
+
     lcd_fill_rect(side, 0, width - side, side, 0x0000u);
     lcd_fill_rect(0, side, width, height - side, 0x0000u);
+
+    // UCLK が 48 MHz (分周前が 192 MHz) かの確認
+    uint16_t sckcr3 = *(volatile uint16_t *)0x00080026u;
+    uint16_t pllcr  = *(volatile uint16_t *)0x00080028u;
+
+    bool pll_selected = ((sckcr3 >> 8) & 7u) == 4u;
+    bool input_div1   = (pllcr & 3u) == 0u;
+    bool multiply16   = ((pllcr >> 8) & 0x3Fu) == 15u;
+
+    uint16_t pll_color = (pll_selected && input_div1 && multiply16) ? 0x07FFu : 0xF81Fu;
+    lcd_fill_rect(24, 40, 16, 16, pll_color);
+
+    // SCKE を 1 と読み戻したかの確認
+    uint16_t syscfg = *(volatile uint16_t *)0x000A0000u;
+    bool scke = (syscfg & (1u << 10)) != 0u;
+    lcd_fill_rect(48, 40, 16, 16, scke ? 0x07E0u : 0xF800u);
+
+    // USB コントローラ自体の動作を許可できているかの確認
+    bool usbe = (syscfg & 1u) != 0u;
+    lcd_fill_rect(72, 40, 16, 16, usbe ? 0xFFFFu : 0xF800u);
+
+    // 基板を USB デバイス側に設定する確認
+    bool function_mode = (syscfg & (1u << 6)) == 0u;
+    bool pulls_off = (syscfg & ((1u << 4) | (1u << 5))) == 0u;
+    lcd_fill_rect(96, 40, 16, 16, (function_mode && pulls_off) ? 0x001Fu : 0xF800u);
+
+    // USB ケーブルの電源線（VBUS）が来ていることを、基板側から確認
+    // Mac につないだ状態で USB0_VBUS 入力が High と読めるか
+    uint16_t intsts0 = *(volatile uint16_t *)0x000A0040u;
+    bool vbus_high = (intsts0 & (1u << 7)) != 0u;
+    lcd_fill_rect(120, 40, 16, 16, vbus_high ? 0xFFE0u : 0xF800u);
+
+    // P14 を USB0_DPUPE に割り当てたか
+    uint8_t p14pfs = *(volatile uint8_t *)0x0008C14Cu;
+    uint8_t pmr1   = *(volatile uint8_t *)0x0008C061u;
+    bool dpupe_selected = (p14pfs & 0x1Fu) == 0x11u && (pmr1 & (1u << 4)) != 0u;
+    lcd_fill_rect(144, 40, 16, 16, dpupe_selected ? 0xF81Fu : 0xF800u);
+
+    // EP0の最大パケットサイズが64byteか？
+    uint16_t dcpmaxp = *(volatile uint16_t *)0x000A005Eu;
+    uint16_t ep0_packet_size = dcpmaxp & 0x007Fu;
+    lcd_fill_rect(168, 40, 16, 16, ep0_packet_size == 64u ? 0x07E0u : 0xF800u);
+
+    // EP0の送信バッファを選んだ結果
+    uint16_t cfifosel = *(volatile uint16_t *)0x000A0020u;
+    bool ep0_write = (cfifosel & 0x000Fu) == 0u &&      // CURPIPE = 0
+                    (cfifosel & (1u << 5)) != 0u &&     // ISEL = 1
+                    (cfifosel & (1u << 10)) == 0u;      // MBW = 0
+    lcd_fill_rect(192, 40, 16, 16, ep0_write ? 0x07FFu : 0xF800u);
+
+    // FRDY が1になっているかの確認
+    uint16_t cfifoctr = *(volatile uint16_t *)0x000A0022u;
+    bool fifo_ready = (cfifoctr & (1u << 13)) != 0u;
+    lcd_fill_rect(216, 40, 16, 16, fifo_ready ? 0xFFFFu : 0xF800u);
 }
 
 void lcd_draw_tick_square(bool on)
 {
-    uint16_t color = on ? 0x07E0u : 0x0000u;
+    uint16_t on_color = usb0_device_request_seen ? 0xFFE0u : 0x07E0u;
+    if (usb0_device_status_allowed) {
+        on_color = 0x07FFu;  // 水色
+    }
+    if (usb0_config1_request_seen) {
+        on_color = 0xF81Fu;  // マゼンタ
+    }
+    uint16_t color = on ? on_color : 0x0000u;
     lcd_fill_rect(0, 40, 16, 16, color);
 }
 
