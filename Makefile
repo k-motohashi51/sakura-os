@@ -31,6 +31,7 @@ OBJS      := \
 	$(BUILD_DIR)/kernel.o \
 	$(BUILD_DIR)/uart.o \
 	$(BUILD_DIR)/lcd.o \
+	$(BUILD_DIR)/touch.o \
 	$(BUILD_DIR)/cmt.o \
 	$(BUILD_DIR)/rspi.o \
 	$(BUILD_DIR)/usb.o \
@@ -50,7 +51,7 @@ $(BUILD_DIR):
 $(BUILD_DIR)/start.o: src/start.S | $(BUILD_DIR)
 	$(CC) $(ARCHFLAGS) -c $< -o $@
 
-$(BUILD_DIR)/uart.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/usb.o: CFLAGS += -fomit-frame-pointer
+$(BUILD_DIR)/uart.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/usb.o $(BUILD_DIR)/touch.o: CFLAGS += -fomit-frame-pointer
 $(BUILD_DIR)/kernel.o $(BUILD_DIR)/usb.o: src/usb.h
 $(BUILD_DIR)/kernel.o $(BUILD_DIR)/reboot.o: src/reboot.h
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)

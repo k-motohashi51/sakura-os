@@ -8,6 +8,8 @@ void uart_enable_sci0(void);
 void uart_select_tx_pin(void);
 void cmt_enable_unit0(void);
 void lcd_init(void);
+void touch_init(void);
+bool touch_is_pressed(void);
 void lcd_draw_boot_square(void);
 void lcd_draw_boot_message(void);
 void cmt0_interrupt_handler(void);
@@ -34,6 +36,7 @@ void kernel_main(void)
     usb0_enable_module();
 
     cmt_enable_unit0();
+    touch_init();
     lcd_init();
     lcd_draw_boot_square();
     lcd_draw_boot_message();
@@ -55,6 +58,11 @@ void kernel_main(void)
     uint8_t received[USB_BULK_SIZE];
     unsigned matched = 0;
 
+    // タッチ比較の基準と送信する文字列
+    bool reported_pressed = touch_is_pressed();
+    static const uint8_t down[] = "touch down\r\n";
+    static const uint8_t up[] = "touch up\r\n";
+
     usb0_attach_if_powered();
 
     for (;;) {
@@ -73,6 +81,18 @@ void kernel_main(void)
                 if (reboot_command_byte(&matched, received[i])) {
                     reboot_to_firmware();
                 }
+            }
+        }
+
+        // 画面を押すと touch down、離すと touch up
+        bool pressed = touch_is_pressed();
+        if (!port_open) {
+            reported_pressed = pressed;
+        } else if (pressed != reported_pressed) {
+            const uint8_t *message = pressed ? down : up;
+            uint16_t message_length = pressed ? sizeof down - 1u : sizeof up - 1u;
+            if (usb0_try_write_bulk_in(message, message_length)) {
+                reported_pressed = pressed;
             }
         }
 
