@@ -28,6 +28,8 @@ _start:
     bra.b   .Lzero_bss
 
 .Lbss_done:
+    mov.l   #_interrupt_vectors, r1
+    mvtc    r1, intb
     bsr.a   _kernel_main
 
 .Lhalt:

@@ -13,6 +13,13 @@
 #define CMT_STR0        (1u << 0)
 #define ICU_IR028       (*(volatile uint8_t  *)0x0008701Cu)
 
+// CMT0 の割り込み優先度を設定
+#define ICU_IER03       (*(volatile uint8_t  *)0x00087203u)
+#define ICU_IPR004      (*(volatile uint8_t  *)0x00087304u)
+#define ICU_IEN_CMI0    (1u << 4)
+
+static volatile uint32_t cmt0_ticks;
+
 void cmt_enable_unit0(void)
 {
     SYSTEM_PRCR = 0xA502u;          // モジュールストップ設定への書き込みを許可
@@ -64,6 +71,7 @@ void cmt0_wait_compare(uint16_t compare_value)
     }
 
     cmt0_reset_counter();
+    cmt0_clear_compare_request();  // 今回の待ちに使った比較一致要求を消す
 }
 
 // GR-SAKURA-FULLの主発振子は12 MHz。内蔵発振器は仕様の上限周波数で
@@ -106,4 +114,34 @@ void cmt0_wait_ms(uint16_t milliseconds)
         cmt0_wait_compare((uint16_t)(ticks - 1u));
         milliseconds -= interval_ms;
     }
+}
+
+__attribute__((interrupt))
+void cmt0_interrupt_handler(void)
+{
+    cmt0_ticks++;
+}
+
+uint32_t cmt0_get_ticks(void)
+{
+    return cmt0_ticks;
+}
+
+// CMT0 の割り込み優先度を設定
+void cmt0_configure_interrupt_priority(void)
+{
+    ICU_IER03 &= (uint8_t)~ICU_IEN_CMI0;
+    ICU_IPR004 = 1u;
+}
+
+// PCLKB=48MHz, 48MHz / 8分周 / 100(s->ms) = 60K per 10 ms
+void cmt0_prepare_periodic_tick(void)
+{
+    cmt0_configure();
+    cmt0_set_compare(59999u);
+}
+
+void cmt0_enable_interrupt(void)
+{
+    ICU_IER03 |= ICU_IEN_CMI0;
 }

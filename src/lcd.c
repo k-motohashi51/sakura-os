@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <stdbool.h>
 
 void rspi0_write_byte(uint8_t value);
 void rspi0_init(void);
@@ -139,6 +140,12 @@ void lcd_draw_boot_square(void)
     lcd_fill_rect(0, 0, side, side, 0xF800u);
     lcd_fill_rect(side, 0, width - side, side, 0x0000u);
     lcd_fill_rect(0, side, width, height - side, 0x0000u);
+}
+
+void lcd_draw_tick_square(bool on)
+{
+    uint16_t color = on ? 0x07E0u : 0x0000u;
+    lcd_fill_rect(0, 40, 16, 16, color);
 }
 
 enum { glyph_width = 5, glyph_height = 7, glyph_scale = 2 };
