@@ -1,5 +1,4 @@
-#include <stdint.h>
-#include <stdbool.h>
+#include "usb.h"
 
 #define SYSTEM_PRCR     (*(volatile uint16_t *)0x000803FEu)
 #define SYSTEM_MSTPCRB  (*(volatile uint32_t *)0x00080014u)
@@ -12,6 +11,9 @@
 #define USB0_CFIFOCTR   (*(volatile uint16_t *)0x000A0022u)
 #define USB0_D0FIFOSEL  (*(volatile uint16_t *)0x000A0028u)
 #define USB0_D1FIFOSEL  (*(volatile uint16_t *)0x000A002Cu)
+#define USB0_D1FIFO8    (*(volatile uint8_t *)0x000A001Cu)
+#define USB0_D1FIFOCTR  (*(volatile uint16_t *)0x000A002Eu)
+#define USB_BRDY_PIPE1  (1u << 1)
 #define USB0_BRDYSTS    (*(volatile uint16_t *)0x000A0046u)
 #define USB0_BEMPSTS    (*(volatile uint16_t *)0x000A004Au)
 #define USB0_PIPESEL    (*(volatile uint16_t *)0x000A0064u)
@@ -103,7 +105,6 @@ enum {
     USB_BULK_OUT = 0x01,
     USB_BULK_IN = 0x82,
     USB_NOTIFY_IN = 0x83,
-    USB_BULK_SIZE = 64,
     USB_NOTIFY_SIZE = 8
 };
 
@@ -464,6 +465,9 @@ static bool usb0_configure_pipes(uint8_t interface, bool enable)
         USB0_PIPEPERI = 0;
     }
     USB0_PIPESEL = 0;
+    if (interface != 0u) {
+        USB0_BRDYSTS = (uint16_t)~USB_BRDY_PIPE1;
+    }
     if (enable && interface != 0u) {
         USB0_PIPECTR(1) = USB_DCP_PID_BUF;
     }
@@ -729,6 +733,31 @@ void usb0_poll_device_reply(uint16_t vendor_id, uint16_t product_id)
 bool usb0_cdc_is_open(void)
 {
     return configuration == 1u && (control_lines & 1u) != 0u;
+}
+
+uint16_t usb0_read_bulk_out(uint8_t data[USB_BULK_SIZE])
+{
+    if (!configuration || !(USB0_BRDYSTS & USB_BRDY_PIPE1)) {
+        return 0;
+    }
+    USB0_D1FIFOSEL = 1u; // CPUがPIPE1の受信データを8ビット幅で読む。
+    if ((USB0_D1FIFOSEL & 0x040Fu) != 1u) {
+        return 0;
+    }
+    uint16_t fifo = USB0_D1FIFOCTR;
+    if (!(fifo & USB_CFIFO_FRDY)) {
+        return 0;
+    }
+    USB0_BRDYSTS = (uint16_t)~USB_BRDY_PIPE1;
+    uint16_t length = fifo & 0x01FFu;
+    if (length == 0u || length > USB_BULK_SIZE) {
+        USB0_D1FIFOCTR = 1u << 14; // BCLR
+        return 0;
+    }
+    for (uint16_t i = 0; i < length; ++i) {
+        data[i] = USB0_D1FIFO8;
+    }
+    return length;
 }
 
 bool usb0_try_write_bulk_in(const uint8_t *data, uint16_t length)

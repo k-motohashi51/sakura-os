@@ -1,5 +1,7 @@
 #include <stdint.h>
 #include <stdbool.h>
+#include "usb.h"
+#include "reboot.h"
 
 void uart_configure_8n1(void);
 void uart_enable_sci0(void);
@@ -15,12 +17,7 @@ void cmt0_start(void);
 void cmt0_enable_interrupt(void);
 void lcd_draw_tick_square(bool on);
 uint32_t cmt0_get_ticks(void);
-void usb0_enable_module(void);
-void usb0_poll_device_reply(uint16_t vendor_id, uint16_t product_id);
-void usb0_attach_if_powered(void);
 uint16_t format_tick_line(uint8_t out[17], uint32_t number);
-bool usb0_cdc_is_open(void);
-bool usb0_try_write_bulk_in(const uint8_t *data, uint16_t length);
 
 int a = 42;
 int b;
@@ -55,6 +52,8 @@ void kernel_main(void)
     uint8_t line[17];
     uint16_t pending_length = 0;
     uint32_t next_number = 1;
+    uint8_t received[USB_BULK_SIZE];
+    unsigned matched = 0;
 
     usb0_attach_if_powered();
 
@@ -64,9 +63,17 @@ void kernel_main(void)
         usb0_poll_device_reply(0x045Bu, 0x0234u);
 
         bool port_open = usb0_cdc_is_open();
+        uint16_t length = usb0_read_bulk_out(received);
         if (!port_open) {
             pending_length = 0;
             next_number = 1;
+            matched = 0;
+        } else {
+            for (uint16_t i = 0; i < length; ++i) {
+                if (reboot_command_byte(&matched, received[i])) {
+                    reboot_to_firmware();
+                }
+            }
         }
 
         uint32_t now = cmt0_get_ticks();

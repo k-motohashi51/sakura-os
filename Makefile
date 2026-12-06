@@ -26,12 +26,23 @@ LDFLAGS := \
 
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/kernel.elf
-OBJS      := $(BUILD_DIR)/start.o $(BUILD_DIR)/kernel.o $(BUILD_DIR)/uart.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/rspi.o $(BUILD_DIR)/usb.o
-OBJS += $(BUILD_DIR)/tick_log.o
+OBJS      := \
+	$(BUILD_DIR)/start.o \
+	$(BUILD_DIR)/kernel.o \
+	$(BUILD_DIR)/uart.o \
+	$(BUILD_DIR)/lcd.o \
+	$(BUILD_DIR)/cmt.o \
+	$(BUILD_DIR)/rspi.o \
+	$(BUILD_DIR)/usb.o \
+	$(BUILD_DIR)/tick_log.o \
+	$(BUILD_DIR)/reboot.o
 
-.PHONY: all clean inspect
+.PHONY: all clean inspect flash
 
 all: $(TARGET) $(BUILD_DIR)/sketch.bin
+
+flash: $(BUILD_DIR)/sketch.bin
+	python3 tools/flash.py "$<"
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
@@ -40,6 +51,8 @@ $(BUILD_DIR)/start.o: src/start.S | $(BUILD_DIR)
 	$(CC) $(ARCHFLAGS) -c $< -o $@
 
 $(BUILD_DIR)/uart.o $(BUILD_DIR)/cmt.o $(BUILD_DIR)/lcd.o $(BUILD_DIR)/usb.o: CFLAGS += -fomit-frame-pointer
+$(BUILD_DIR)/kernel.o $(BUILD_DIR)/usb.o: src/usb.h
+$(BUILD_DIR)/kernel.o $(BUILD_DIR)/reboot.o: src/reboot.h
 $(BUILD_DIR)/%.o: src/%.c | $(BUILD_DIR)
 	$(CC) $(CFLAGS) -c $< -o $@
 
