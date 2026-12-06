@@ -10,8 +10,13 @@ void cmt_enable_unit0(void);
 void lcd_init(void);
 void touch_init(void);
 bool touch_is_pressed(void);
+uint16_t touch_read_raw_x(void);
+uint16_t touch_read_raw_y(void);
+void touch_raw_to_screen(uint16_t raw_x, uint16_t raw_y, uint16_t *screen_x, uint16_t *screen_y);
 void lcd_draw_boot_square(void);
 void lcd_draw_boot_message(void);
+void lcd_draw_calibration_targets(void);
+void lcd_draw_touch_mark(uint16_t x, uint16_t y);
 void cmt0_interrupt_handler(void);
 void cmt0_configure_interrupt_priority(void);
 void cmt0_prepare_periodic_tick(void);
@@ -28,6 +33,14 @@ void (*const interrupt_vectors[256])(void) = {
     [28] = cmt0_interrupt_handler,
 };
 
+static void write_four_digits(uint8_t *digits, uint16_t value)
+{
+    for (unsigned i = 4; i > 0; --i) {
+        digits[i - 1u] = (uint8_t)('0' + value % 10u);
+        value /= 10u;
+    }
+}
+
 void kernel_main(void)
 {
     uart_enable_sci0();
@@ -40,6 +53,7 @@ void kernel_main(void)
     lcd_init();
     lcd_draw_boot_square();
     lcd_draw_boot_message();
+    lcd_draw_calibration_targets();
     lcd_draw_tick_square(true);
 
     cmt0_configure_interrupt_priority();
@@ -60,7 +74,8 @@ void kernel_main(void)
 
     // タッチ比較の基準と送信する文字列
     bool reported_pressed = touch_is_pressed();
-    static const uint8_t down[] = "touch down\r\n";
+    bool previous_pressed = reported_pressed;
+    static uint8_t down[] = "touch down x=0000 y=0000\r\n";
     static const uint8_t up[] = "touch up\r\n";
 
     usb0_attach_if_powered();
@@ -86,6 +101,17 @@ void kernel_main(void)
 
         // 画面を押すと touch down、離すと touch up
         bool pressed = touch_is_pressed();
+        if (pressed && !previous_pressed) {
+            uint16_t raw_x = touch_read_raw_x();
+            uint16_t raw_y = touch_read_raw_y();
+            uint16_t screen_x, screen_y;
+            touch_raw_to_screen(raw_x, raw_y, &screen_x, &screen_y);
+            lcd_draw_touch_mark(screen_x, screen_y);
+
+            write_four_digits(down + sizeof("touch down x=") - 1u, raw_x);
+            write_four_digits(down + sizeof("touch down x=0000 y=") - 1u, raw_y);
+        }
+        previous_pressed = pressed;
         if (!port_open) {
             reported_pressed = pressed;
         } else if (pressed != reported_pressed) {

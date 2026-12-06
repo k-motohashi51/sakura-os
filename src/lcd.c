@@ -137,6 +137,23 @@ static void lcd_fill_rect(uint16_t x, uint16_t y, uint16_t width, uint16_t heigh
     PORTC_PODR |= LCD_CS_PIN;
 }
 
+void lcd_draw_calibration_targets(void)
+{
+    lcd_fill_rect(38,  30, 5, 5, 0xFFFFu);  // 左上寄り：中心 (40, 32)
+    lcd_fill_rect(277, 205, 5, 5, 0xFFFFu); // 右下寄り：中心 (279, 207)
+    lcd_fill_rect(158, 118, 5, 5, 0xFFFFu); // 画面中央：中心 (160, 120)
+}
+
+void lcd_draw_touch_mark(uint16_t x, uint16_t y)
+{
+    uint16_t left   = x >= 2u ? x - 2u : 0u;
+    uint16_t right  = x <= 317u ? x + 2u : 319u;
+    uint16_t top    = y >= 2u ? y - 2u : 0u;
+    uint16_t bottom = y <= 237u ? y + 2u : 239u;
+
+    lcd_fill_rect(left, top, right - left + 1u, bottom - top + 1u, 0xF800u);
+}
+
 void lcd_draw_boot_square(void)
 {
     enum { width = 320, height = 240, side = 32 };
