@@ -38,7 +38,9 @@ OBJS      := \
 	$(BUILD_DIR)/tick_log.o \
 	$(BUILD_DIR)/reboot.o
 
-.PHONY: all clean inspect flash test
+SIM_DIR ?= ../sakura-sim
+
+.PHONY: all clean inspect test test-boot
 .DELETE_ON_ERROR:
 
 all: $(BUILD_DIR)/sketch.bin $(BUILD_DIR)/sketch.elf $(BUILD_DIR)/sketch.map
@@ -63,8 +65,10 @@ test: $(BUILD_DIR)/tick-log-test
 $(BUILD_DIR)/tick-log-test: tests/tick_log_test.c src/tick_log.c | $(BUILD_DIR)
 	$(HOST_CC) -std=c11 -Wall -Wextra -Werror $^ -o $@
 
-flash: $(BUILD_DIR)/sketch.bin
-	python3 tools/flash.py "$<"
+test-boot: all
+	$(MAKE) -C "$(SIM_DIR)"
+	python3 "$(SIM_DIR)/tests/verify_boot.py" $(BUILD_DIR)/sketch.bin --elf $(BUILD_DIR)/sketch.elf \
+		--expected-hash-file tests/boot-screen.sha256 --output $(BUILD_DIR)/boot.ppm
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
