@@ -38,9 +38,30 @@ OBJS      := \
 	$(BUILD_DIR)/tick_log.o \
 	$(BUILD_DIR)/reboot.o
 
-.PHONY: all clean inspect flash
+.PHONY: all clean inspect flash test
+.DELETE_ON_ERROR:
 
-all: $(TARGET) $(BUILD_DIR)/sketch.bin
+all: $(BUILD_DIR)/sketch.bin $(BUILD_DIR)/sketch.elf $(BUILD_DIR)/sketch.map
+
+$(BUILD_DIR)/sketch.elf: $(TARGET)
+	ln -sf kernel.elf $@
+
+$(BUILD_DIR)/sketch.map: $(TARGET)
+	test -s $(BUILD_DIR)/kernel.map
+	ln -sf kernel.map $@
+
+# The linker writes the map alongside the ELF. Re-link if only the map was removed.
+ifeq ($(wildcard $(BUILD_DIR)/kernel.map),)
+.PHONY: relink
+$(TARGET): relink
+endif
+
+HOST_CC ?= cc
+test: $(BUILD_DIR)/tick-log-test
+	./$(BUILD_DIR)/tick-log-test
+
+$(BUILD_DIR)/tick-log-test: tests/tick_log_test.c src/tick_log.c | $(BUILD_DIR)
+	$(HOST_CC) -std=c11 -Wall -Wextra -Werror $^ -o $@
 
 flash: $(BUILD_DIR)/sketch.bin
 	python3 tools/flash.py "$<"

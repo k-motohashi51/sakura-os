@@ -43,9 +43,13 @@ RX63N向けのコンパイルでは以下を基本とする。
 GCC RX Options:
 https://gcc.gnu.org/onlinedocs/gcc-14.1.0/gcc/RX-Options.html
 
-## 2. Mac から基板に書き込む
+## 2. ビルド
 
-GR-SAKURA を USB で 1 台接続し、プロジェクトのルートで実行する。Mac 側では Python 3 を使う。
+ルートで `make` を実行すると、`build/sketch.bin`、`build/sketch.elf`、`build/sketch.map` が揃います。既存の `kernel.elf` と `kernel.map` も使えます。[テスト手順](testing.md)
+
+## 3. Mac から基板に書き込む
+
+GR-SAKURA を USB で 1 台接続し、プロジェクトのルートで実行する。Mac 側では Python 3.11 以上と sakura-ide の書き込み処理を使う。station には同梱されている。OS を単独で使う場合は、同じ親ディレクトリに sakura-ide を clone するか、使用する Python 環境にインストールする。
 
 ```sh
 make flash
